@@ -31,7 +31,8 @@ The minimum useful capability is:
 
 ```text
 Run the exported Godot game headlessly on the current host, within a timeout,
-and return its exit status, stdout, stderr, and recognized diagnostics.
+optionally let Godot end it normally after a caller-selected frame count, and
+return its exit status, stdout, stderr, and recognized diagnostics.
 ```
 
 That statement does not require artifact identity, signing validation,
@@ -46,6 +47,7 @@ model of every export format.
 | [`7359c8a65`](https://github.com/aigengame/godot-agent/commit/7359c8a65) | A Web-export counterexample replaced executable/PCK identity with a bounded cross-platform file inventory; `script_*` codes were generalized. | The counterexample was closed locally, but the unproven identity goal survived and now required a platform abstraction. Existing public error meanings were broadened for reuse. |
 | [`61320b877`](https://github.com/aigengame/godot-agent/commit/61320b877) | Removed artifact identity and restored command-owned smoke codes. | The copied completion-marker policy, executable/PCK observations, headless/windowed mode, and broad launch facade remained. |
 | [`0f9178187`](https://github.com/aigengame/godot-agent/commit/0f9178187) | Removed PCK observation and described the executable digest as non-atomic; specified temporary placement disclosure, cleanup, and failure boundaries. | Caveats and lifecycle rules defended residual mechanisms instead of removing mechanisms not required by the user outcome. |
+| [`d310a0a`](https://github.com/aigengame/godot-agent/commit/d310a0a) | Reset the contract to one bounded headless run and removed the residual NFR mechanisms. | The reset assumed the game would exit by itself. External timeout termination could not expose the cleanup-time leak that motivated the feature. |
 
 Every step was locally understandable. Taken together, however, the proposal grew
 while its functional center stayed almost unchanged.
@@ -138,15 +140,15 @@ The corrected [ADR-0042](https://github.com/aigengame/godot-agent/blob/docs/841-
 keeps one command:
 
 ```text
-gda export smoke <artifact> [--arg VALUE ...] [--timeout SECONDS] [--strict]
+gda export smoke <artifact> [--arg VALUE ...] [--quit-after FRAMES] [--timeout SECONDS] [--strict]
 ```
 
 Its product contract is deliberately small:
 
 - resolve a direct host-runnable file, plus the real executable inside a macOS
   `.app` when tested;
-- run it with fixed `--headless`, a bounded timeout, a private default `user://`,
-  and ordered caller arguments;
+- run it with fixed `--headless`, an optional engine `--quit-after`, a bounded
+  timeout, a private default `user://`, and ordered caller arguments;
 - return artifact path, resolved executable path, exit status, bounded stdout,
   stderr, and diagnostics;
 - let normal completion carry a non-zero status as data;
@@ -156,6 +158,37 @@ Its product contract is deliberately small:
 It explicitly excludes completion markers, windowed mode, digests, PCK discovery,
 content identity, provenance, receipts, platform-format taxonomies, and project
 release policy.
+
+### The reset still needed functional validation
+
+The first reset stated that wall-clock timeout was the only generic end condition
+and expected the game to exit by itself. A follow-up Godot 4.6.3 release-template
+probe tested the actual defect path:
+
+| Run | Outcome | Shutdown evidence |
+| --- | --- | --- |
+| `--headless --quit-after 30 --log-file ... -- --foo=1` | Normal exit 0 | Both exit-time leak records reached stderr. |
+| No engine exit; external `SIGTERM` after six seconds | Signal exit | No leak record; normal cleanup did not run. |
+| `-- --quit-after 30` as caller arguments | Reached the wall-clock timeout | Godot did not parse the engine option. |
+
+Godot [documents `--quit-after` for release
+templates](https://docs.godotengine.org/en/4.6/tutorials/editor/command_line_tutorial.html#command-line-reference),
+[parses it before the `--`
+separator](https://github.com/godotengine/godot/blob/4.6.3-stable/main/main.cpp#L1628-L1640),
+and [ends the main loop after the selected process-frame
+count](https://github.com/godotengine/godot/blob/4.6.3-stable/main/main.cpp#L4682-L4690).
+The kung-fu release script already used `--quit-after 1200` for this reason.
+
+The finding was therefore functional, not a speculative NFR. The minimum change
+is a direct optional mapping: a non-negative `--quit-after FRAMES` appears before
+Godot's separator; omission or zero disables it. It adds no result field, error
+code, state machine, completion marker, or reusable termination framework.
+
+The distinction is important. `--quit-after` lets the engine take its normal exit
+path and emit shutdown diagnostics. It does not assert that the game's own smoke
+work completed. `--timeout` remains the external wall-clock hard bound and
+preserves partial output, but a timeout cannot prove either clean shutdown or the
+absence of shutdown-only diagnostics.
 
 ## Necessary abstraction is not over-abstraction
 
@@ -213,6 +246,8 @@ real consumers share the same stable semantics, extract that seam. If they share
 only similar-looking policy, keep separate adapters. In this case:
 
 - sharing capture, timeout, decoding, and the completed result core is correct;
+- mapping Godot's existing `--quit-after` flag for the demonstrated shutdown path
+  is a necessary product input, not a general termination abstraction;
 - sharing entry-script liveness policy or release policy is not;
 - restoring Headless launch to “editor-only” would also be misleading, because an
   exported Godot game is the second real caller;
@@ -231,7 +266,8 @@ only similar-looking policy, keep separate adapters. In this case:
    contract.
 7. Add negative acceptance tests that prove removed concepts did not return under
    new names.
-8. Validate the end-to-end user flow, not only the new helpers and schema.
+8. Validate the end-to-end user flow, including how the observed failure becomes
+   visible. A timeout test does not substitute for a normal-cleanup test.
 
 ## Conclusion
 

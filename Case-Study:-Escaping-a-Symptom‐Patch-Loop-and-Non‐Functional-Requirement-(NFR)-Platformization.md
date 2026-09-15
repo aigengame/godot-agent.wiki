@@ -1,5 +1,3 @@
-# Case Study: Escaping a Symptom-Patch Loop and Non-Functional Requirement (NFR) Platformization in PR #978
-
 This case study records why [PR #978](https://github.com/aigengame/godot-agent/pull/978)
 did not converge through several design-review rounds, how the team traced the
 problem back to its requirements, and how the contract was reset. The PR remained

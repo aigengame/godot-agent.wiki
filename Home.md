@@ -2,4 +2,4 @@
 
 ## Engineering case studies
 
-- [PR #978: Symptom-Patch Loops and NFR Platformization](PR-978-Symptom-Patch-Loops-and-NFR-Platformization)
+- [[Case Study: Escaping a Symptom‐Patch Loop and Non‐Functional Requirement (NFR) Platformization]]

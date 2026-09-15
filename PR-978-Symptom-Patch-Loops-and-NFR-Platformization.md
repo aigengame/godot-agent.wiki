@@ -1,4 +1,4 @@
-# Case Study: Escaping a Symptom-Patch Loop and NFR Platformization in PR #978
+# Case Study: Escaping a Symptom-Patch Loop and Non-Functional Requirement (NFR) Platformization in PR #978
 
 This case study records why [PR #978](https://github.com/aigengame/godot-agent/pull/978)
 did not converge through several design-review rounds, how the team traced the
@@ -136,7 +136,7 @@ boundary.
 
 ## The reset
 
-The corrected [ADR-0042](https://github.com/aigengame/godot-agent/blob/docs/841-artifact-smoke-adr/docs/adr/0042-artifact-smoke-runs-the-exported-build.md)
+The corrected [ADR-0042](https://github.com/aigengame/godot-agent/blob/34cd0b3510403794a91025a5dc20535758ba15fe/docs/adr/0042-artifact-smoke-runs-the-exported-build.md)
 keeps one command:
 
 ```text

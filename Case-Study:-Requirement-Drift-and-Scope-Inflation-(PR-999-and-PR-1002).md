@@ -3,24 +3,24 @@ This case study records how two slices of milestone #12 ("gda dogfooding II") �
 [issue #997](https://github.com/aigengame/godot-agent/issues/997) and
 [PR #1002](https://github.com/aigengame/godot-agent/pull/1002) for
 [issue #1001](https://github.com/aigengame/godot-agent/issues/1001) — drifted away
-from the requirement they were meant to serve, grew through five review rounds and
-two external reviews, and were closed without merging on the maintainer's
-backtrace reviews. The replacement,
+from the requirement they were meant to serve, grew through repeated review rounds
+and external checks, and were closed without merging on the maintainer's backtrace
+reviews. The replacement,
 [issue #1003](https://github.com/aigengame/godot-agent/issues/1003) and
-[PR #1004](https://github.com/aigengame/godot-agent/pull/1004), is a fraction of
-their size and restores the contract the original issue had asked for three months
-earlier.
+[PR #1004](https://github.com/aigengame/godot-agent/pull/1004), narrows the work to
+the original outcome and implements the contract the original issue had asked for
+three months earlier.
 
 The companion case, [[Case Study: Escaping a Symptom‐Patch Loop and Non‐Functional Requirement (NFR) Platformization]],
 shows the same two failures inside one design PR. This case shows them across an
 orchestration pipeline — issue drafting, implementer briefs, adversarial review
 rounds and documentation repair — where every actor did locally reasonable work and
-the sum was a product contract nobody had asked for.
+the sum was a product contract not grounded in a recorded user outcome.
 
-The lesson is heavy because the problem was real: `gda export run` did report its
+The lesson matters because the problem was real: `gda export run` did report its
 own artifact as a file the export "created" for one spelling, and did fail inside
-the engine for another. The defects were fixed. What was wrong was the frame those
-fixes were placed in.
+the engine for another. The candidate fixes addressed those observations. What was
+wrong was the frame in which the work was defined.
 
 ## The actual user outcome
 
@@ -40,21 +40,22 @@ then built `gda export smoke` on that result: the absolute `output_path` reporte
 by `export run` passes through directly, and the implementation slice had to feed a
 real `export run` result to `export smoke`.
 
-Every dogfooded destination was a filesystem path. The user outcome is one
-sentence:
+The dogfooding records cited in #402, #403 and ADR-0042 use filesystem paths. The
+recorded user outcome is one sentence:
 
 ```text
 After `gda export run`, a programmatic consumer can locate the artifact from the
 result and hand it unchanged to `gda export smoke`.
 ```
 
-Nothing in that outcome mentions `res://`, `user://`, backslashes, repeated
-separators, `..` through directory links, or destinations outside the project.
+Nothing in that recorded outcome requires `res://`, `user://`, backslashes,
+repeated separators, `..` through directory links, or destinations outside the
+project.
 
 ## Where the virtual-path surface came from
 
-The `res://` export destination entered the codebase in three steps, none of them
-a requirement:
+The `res://` export destination entered the codebase in three steps. None of the
+cited records establishes it as a supported product input:
 
 1. [PR #411](https://github.com/aigengame/godot-agent/pull/411) implemented #403
    and added, without a requirement or an acceptance test, a pass-through for any
@@ -73,9 +74,9 @@ a requirement:
    candidate: the export's `res://` resolution duplicates `gda.project`'s canonical
    resolver and "needs its own slice".
 
-At that point the codebase already carried a small contract for a spelling no user
-had asked for. The candidate was carried in `STATE.md` for three days as a DRY
-observation.
+At that point the codebase already carried a small contract for a spelling that no
+cited user outcome required. The candidate was carried in `STATE.md` for three
+days as a DRY observation.
 
 ## How the scope drifted
 
@@ -89,13 +90,14 @@ observation.
 | [`fdbc5359d`](https://github.com/aigengame/godot-agent/commit/fdbc5359d) (round 2) | The escape decision's record cited the wrong ADR clause and omitted that the base already wrote outside when the parent existed; prose was corrected, both destination channels named. | Six findings, all on the decision record. The code was declared converged; the prose kept over-claiming. |
 | The maintainer's external review | A real-engine counterexample: `res://pivot/../game.x86_64` with `pivot -> outside/deep`. gda canonicalized `..` lexically while the engine received the raw spelling and resolved it physically, so bookkeeping and the write named two files — and the base's raw join had excluded it correctly. | The slice's central claim ("resolve once, where the engine writes") was false, and the base had been right. |
 | [`c1fb366a8`](https://github.com/aigengame/godot-agent/commit/c1fb366a8) (redesign) | A public `gda.project.res_location` became the one owner; the engine was handed the resolved location; parents were created inside the project only; the lexical boundary was declared. | The fix reached the path authority, the native invocation, the preflight, the inventory and two test modules — a durable virtual-path support contract. |
-| [`6f5ee88d8`](https://github.com/aigengame/godot-agent/commit/6f5ee88d8) (round 3) | The in-project guard was lexical, so an in-project directory link still carried directory creation outside; two `..`-through-link shapes differed from the base. Prose narrowed to the measured spellings, one regression added. | Seven findings, five of them prose, on a slice that had been "converged" twice. |
+| [`6f5ee88d8`](https://github.com/aigengame/godot-agent/commit/6f5ee88d8) (round 3) | The in-project guard was lexical, so an in-project directory link still carried directory creation outside; two `..`-through-link input forms differed from the base. Prose narrowed to the measured spellings, one regression added. | Seven findings, five of them prose, on a slice that had been "converged" twice. |
 | The maintainer's backtrace review | Do not merge. The requirement to support every `res://` spelling was never established; the PR solved a self-created support obligation; the result still published the spelling and so still failed #403. | Closed unmerged; #997 superseded. |
 
-Across these heads the implementer ran 21 real-engine probe shapes and 11 reverse
-mutants, three fresh adversarial reviewers each ran their own probe tables, and the
-orchestrator re-verified twice. Every measurement was true. The measurements were
-of a question the product did not have.
+Across these heads the implementer and reviewers ran dozens of real-engine probes
+and reverse mutants, with further re-verification by the orchestrator. The
+measurements described real behaviour. No cited user outcome, compatibility
+decision or architecture decision required the product to support the input family
+being measured.
 
 ### Issue #1001 and PR #1002
 
@@ -104,7 +106,7 @@ of a question the product did not have.
 | Candidate evaluation | The #999 implementer noticed the catalog calls `output_path` "the resolved absolute artifact path", which a `res://` output is not. A #999 reviewer found the same claim in the result's class docstring and in the published field description. | The orchestrator framed it as a documentation bug: "make the three texts state the rule the code implements, without changing what the command publishes". |
 | [`b4fb1c586`](https://github.com/aigengame/godot-agent/commit/b4fb1c586) | Three texts rewritten to describe the pass-through; a fourth (the catalog's `export smoke` sentence) found while editing; the schema pin moved to the new wording. | The result's docstring turned out to be published as the output schema's description: two schema hunks where the issue had promised one. |
 | [`67aaf7e98`](https://github.com/aigengame/godot-agent/commit/67aaf7e98) (round 1) | The rule was false for a preset `export_path` spelled `res://` or `user://` (published as given too); `export run --help` and `export smoke --help` carried the claim as well. Six texts, four schema hunks, two help hunks, a second issue amendment. | A five-axis support matrix — scheme × channel × anchor × `~` × what `export smoke` can take — was now published text. |
-| The maintainer's rebuke | "This issue was created from your own intent; how can you be unsure of it? Go back to the record and decide whether the change was wrong or out of bounds." | The orchestrator's inventory had been a one-phrase grep, and its report hedged about "the intent of the issue" instead of naming its own error. |
+| The maintainer's review | "This issue was created from your own intent; how can you be unsure of it? Go back to the record and decide whether the change was wrong or out of bounds." | The orchestrator's inventory had been a one-phrase grep, and its report hedged about "the intent of the issue" instead of naming its own error. |
 | The maintainer's backtrace review | Do not merge. The texts were #403's requirement; the behaviour was PR #411's drift. Documenting the accident ratifies it as a contract. | Closed unmerged; #1001 superseded. |
 
 ## Problems, with their causal chains
@@ -145,26 +147,31 @@ will complete the mechanism instead of the outcome.
 published prose: a backslash in a `res://` spelling on POSIX; `..` that steps
 through a directory link; a `res://` destination whose canonical form escapes the
 project; a `user://` destination; a trailing slash; a preset `export_path`
-spelled `res://`. Each was measured on the real engine. None had a user.
+spelled `res://`. Each was measured on the real engine. None was tied to a
+recorded user outcome in the sources examined for this case.
 
-**Why it was introduced.** The standing rule — a low-frequency technical condition
-is not a product promise — was applied only to OUTPUTS (no new error codes, no new
-fields). It was not applied to INPUTS: making an exotic spelling behave
-consistently is promising it, because the consistency then has to be kept across
-the authority, the docs and the tests.
+**Why it was introduced.** The scope rule — a low-frequency technical condition is
+not automatically a product promise — was applied only to OUTPUTS (no new error
+codes, no new fields). It was not applied to INPUTS. Making an exotic spelling
+behave consistently can create a support promise, because the consistency then has
+to be kept across the authority, the docs and the tests.
 
 **Root cause.** "Consistent" was mistaken for "required". A reviewer's
 counterexample shows that two mechanisms disagree; it does not show that either
 mechanism is needed. The team answered every counterexample with a rule instead of
 with the scope question.
 
-**Lesson.** The honest slice for an input shape without a user outcome is a
-refusal at the input boundary through an existing channel — or nothing. The
-question to ask of a counterexample is "which recorded outcome does this shape
-serve?", and when the answer is "none", the fix is to stop accepting the shape,
-not to make it consistent.
+**Lesson.** An input form without requirement standing should trigger a support
+decision before another fix. Here, *requirement standing* means evidence in an
+issue, ADR, accepted compatibility decision or other authority that the product
+owes behaviour for that input. The options include deliberate support,
+compatibility-preserving deprecation, refusal through an existing channel, or no
+change. In this case #1003
+explicitly chose refusal. Before that decision, the right response to the
+counterexample was to pause scope growth, not to make every observed spelling
+consistent.
 
-### 3. A reviewer-added shape was treated as a requirement
+### 3. A reviewer-added input form was treated as a requirement
 
 **What happened.** The `res://` output-artifact regression was added by a reviewer
 in PR #981's third round. Three slices later it was the reason the `res://`
@@ -172,19 +179,20 @@ destination "had to" work: removing it read as dropping coverage, so #1003's
 first draft even kept it.
 
 **Why it was introduced.** A regression test pinned by a review reads as a
-requirement to everyone who arrives later, because it has the same shape as one:
+requirement to everyone who arrives later, because it has the same visible elements:
 a name, an assertion, a green run. The record of WHY it was added — a reviewer's
 "what about this spelling?" — is not in the test.
 
 **Root cause.** The project's review discipline (every finding reproduced, every
 adoption pinned by a regression) has no step that asks whether a finding's input
 is a requirement or a possibility. Findings were adjudicated for truth, never for
-standing.
+requirement standing.
 
 **Lesson.** Adjudicate a review finding on two axes: is it true, and does the
-input it concerns have a recorded user outcome. A finding true of an input with no
-standing is recorded as an observation, not pinned as a regression. When a
-regression's origin is a review rather than a requirement, its comment says so.
+input it concerns have requirement standing. A true finding without that standing
+is an observation and an input to a support decision. Do not immediately pin it as
+a regression that implies support. If a test is retained to expose risk while the
+decision is open, label that status and its review origin explicitly.
 
 ### 4. The normative contract expanded beyond need, and complexity followed
 
@@ -193,14 +201,15 @@ regression's origin is a review rather than a requirement, its comment says so.
 declared link exception, a scoped "one owner" statement naming five other joins it
 did not own, and ADR-level prose about which clause of ADR-0006 supports creating
 directories outside the project. PR #1002 owned six published texts describing a
-matrix of spellings, channels and anchors. Together they added roughly 1,300 lines
-against a base that was wrong on two exotic inputs.
+matrix of spellings, channels and anchors. Together their final diffs changed
+roughly 700 lines, with more churn across the review rounds, to address two exotic
+inputs.
 
 **Why it was introduced.** Each review round asked for the contract to be stated
 truthfully, and each true statement about a bigger surface made the surface
 bigger. The single-authority rule was honoured — one owner for the `res://`
-location — for a fact that should not have existed. #1002 then made the accident
-part of the schema a machine reads.
+location — for a support surface that had not been decided. #1002 then made the
+accidental behaviour part of the schema a machine reads.
 
 **Root cause.** Truthfulness was optimised while scope was left open. A contract
 can be perfectly consistent and still be the wrong contract; the pipeline had
@@ -208,9 +217,10 @@ gates for the first (probes, mutants, byte-identical schema captures, prose pass
 and none for the second.
 
 **Lesson.** Before a contract statement is made more precise, ask whether it
-should exist. The cheapest correct statement about an unsupported input is that it
-is unsupported. Documentation that explains an accident is not a fix; it is the
-accident promoted to a promise.
+should exist. If the support decision is to reject the input, the cheapest correct
+statement is that it is unsupported. Documentation that explains accidental
+behaviour before that decision is not a fix; it can promote the accident to a
+promise.
 
 ### 5. The symptom-patch loop ran without a backtrace
 
@@ -234,8 +244,8 @@ question has a comforting answer once the code is tidy.
 
 **Lesson.** A second review round on the same slice is the trigger to re-read the
 originating issue and its acceptance criterion, in full, before any further patch.
-If the slice's premise is not in that record, the next action is a backtrace
-review, not a fix.
+If the slice's premise is not in that record, pause and obtain the missing support
+decision or run a backtrace review before another fix.
 
 ### 6. Supporting failures in the orchestration itself
 
@@ -245,7 +255,7 @@ review, not a fix.
   artifact of that grep, and the fix then grew through amendments.
 - **Hedging about one's own intent.** When the bound proved wrong, the report said
   "I judged the issue's intent is…" about an issue the orchestrator had drafted.
-  The maintainer's rebuke was direct: the error was the inventory, and the report
+  The maintainer's review was direct: the error was the inventory, and the report
   should have named it and decided whether the change was wrong or out of bounds.
 - **Briefs that prescribe mechanisms.** Each implementer brief named the next
   helper, the next criterion, the next pin. The implementer's work was exact and
@@ -256,25 +266,31 @@ review, not a fix.
   the orchestrator reviews directly against the issue, and fixes simple findings
   itself.
 
-## Root cause
+## Primary control failure and contributing factors
 
-One question was never asked at the boundary where it would have been cheap:
+One question was not asked at the boundary where it would have been cheap:
 
-> Which dogfooded user outcome does this input shape serve, and where is it
+> Which dogfooded user outcome does this input form serve, and where is it
 > recorded?
 
-Everything else follows. Because the question was not asked, a DRY observation
-became a correctness issue; because the issue named mechanisms, review findings
-about mechanisms were in scope; because findings were adjudicated for truth only,
-reviewer-invented shapes became requirements; because truthfulness was optimised
-without a scope gate, every round grew the contract; because the symptom-loop
-check looked at the code and not at the requirement, the loop ran until a human
-backtraced.
+The missing scope question was the primary control failure, not the only cause. The
+record supports this causal account:
 
-The maintainer's standing warning names the same root: do not exceed the original
-requirement; do not make a tiny technical condition a product promise; do not
-inflate the contract; do not patch symptoms without going back to the requirement
-and the root cause.
+- **Trigger:** PR #411 left a virtual-path pass-through outside #403's tested
+  outcome, and PR #981 later pinned one virtual spelling in a regression.
+- **Enabling conditions:** #997 and #1001 were drafted around mechanisms and
+  observed behaviour before support for that input family was decided.
+- **Amplifiers:** findings were adjudicated for truth without a scope decision;
+  tests and prose then made each adopted behaviour look more authoritative.
+- **Delayed stop:** the symptom-loop check examined whether the code model had
+  converged, not whether the product owed the model at all.
+
+The record cannot prove the counterfactual that one early question would have
+prevented every later change. The narrower lesson is that a scope gate would have
+forced the support decision before repeated fixes expanded the contract. The
+maintainer's review supplied that decision: do not exceed the original requirement;
+do not turn a tiny technical condition into a product promise; and backtrace when
+patches keep accumulating without clearer user value.
 
 ## The reset
 
@@ -294,7 +310,7 @@ The orchestrator verified each fact against the record and agreed. #999 and #997
 were closed; #1002 and #1001 were closed; #1003 was rewritten by the maintainer to
 supersede #997 and replace #999, with one further instruction: no new error code —
 reuse the existing preflight failure with a message that says a real filesystem
-path is required — and no additional shapes.
+path is required — and no additional input forms.
 
 ### What the minimal slice looks like
 
@@ -313,9 +329,10 @@ path is required — and no additional shapes.
 - The reviewer-added `res://` regression is removed; two e2e cases that had used a
   `res://` spelling for a filesystem destination are converted, so the filesystem
   exclusion coverage they carried stays.
-- The published texts that PR #1002 had rewritten are unchanged, because they were
-  right. The declared delta is one field description plus the params docstring it
-  is published with (two schema hunks) and one `--help` line.
+- PR #1002's proposed rewrites are not retained. The original absolute-path
+  statements remain because they express #403's contract. The declared delta is
+  one field description plus the params docstring it is published with (two schema
+  hunks) and one `--help` line.
 - ADR-0006 gains a dated outcome note scoping its virtual-path pass-through out of
   the export destination. ADR-0042 and the bundled skill need no change.
 - The run-to-smoke outcome is the existing macOS-gated e2e, which now also asserts
@@ -323,28 +340,33 @@ path is required — and no additional shapes.
 
 No new error code, no new field, no resolver, no compatibility mechanism, nothing in
 `gda.project`. The orchestrator reviewed it directly: scope check first, then the
-gates, the schema and help captures, four real-CLI probes and one reverse mutant.
+gates, the schema and help captures, several real-CLI probes and a reverse mutant.
 
 ## Review heuristics from this case
 
-### Ask for standing before truth
+### Establish requirement standing before expanding scope
 
-For every review finding and every probe result, before reproducing it:
+For every review finding and probe result, before turning it into a fix:
 
-1. Name the input shape.
-2. Name the recorded user outcome it serves, with the issue or ADR that records it.
-3. If there is none, the finding is an observation. Record it; do not pin it; do
-   not brief it.
+1. Name the input form.
+2. Name the authority that gives it requirement standing: a recorded user outcome,
+   an accepted compatibility obligation, or a safety or interoperability constraint.
+3. If there is none, record the finding as an observation and pause any fix that
+   would create an implicit support promise.
+4. If current behaviour may matter, ask the responsible owner to choose deliberate
+   support, compatibility-preserving deprecation, refusal or no change.
 
-A true finding about an input with no standing is the most expensive kind,
-because the pipeline will keep it consistent forever.
+A true finding without requirement standing can become expensive when the pipeline
+makes it consistent before deciding whether the product owes that behaviour.
 
 ### Read the originating issue before the second round
 
 When a slice enters its second review round on the same helper, stop and re-read
 the issue that motivated the slice and the issue that motivated the code it
 touches, in full. Quote their acceptance criteria into the review reply. If the
-slice's premise is not in that record, the next step is a backtrace review.
+slice's premise is not in that record, pause further scope growth and make the
+support decision; use a backtrace review when the premise or causal chain is still
+unclear.
 
 ### Docs versus behaviour: find out which side is the requirement
 
@@ -360,12 +382,15 @@ docstrings, `--help`, catalog, README, skill, ADRs, error texts, test comments �
 and list each home with a verdict. A bound built from one grep becomes a false
 premise the implementer works against.
 
-### Refuse at the boundary through an existing channel
+### Decide support before changing the boundary
 
-When an input shape has no standing, the smallest honest change is to stop
-accepting it where it enters, through the channel that already exists for invalid
-input, with a message that says what is required. A new error code, a new
-resolver or a new field for such a shape is scope growth, whatever it is called.
+Once the support decision is explicit, implement the smallest boundary that serves
+it. In this case that meant refusing a virtual destination where it entered,
+through the existing invalid-input channel, with a message that said what was
+required. Another case may require deliberate support, compatibility or deprecation;
+the absence of a recorded requirement alone does not select the answer. A new error
+code, resolver or field needs justification from that decision rather than from the
+technical possibility by itself.
 
 ### Brief outcomes, not mechanisms
 
@@ -377,41 +402,47 @@ implementer delivers exactly that, and the review then measures the mechanism.
 
 - The issue's acceptance criteria name helpers, owners or forms rather than
   outcomes.
-- A review finding is answered by a new rule for a shape, not by a scope question.
+- A review finding is answered by a new rule for an input form, not by a scope
+  question.
 - The declared delta grows through amendments (three texts → six; one hunk →
   four).
 - The prose is corrected every round while the code is "converged".
-- The residual-risk section lists shapes, not risks.
+- The residual-risk section lists input forms, not risks.
 
-Any two of these on one slice call for a backtrace.
+Any two of these on one slice are a strong signal to pause further scope growth and
+run a scope or backtrace review.
 
 ## A practical recovery procedure
 
-1. Stop patching. Do not open a remediation issue for the latest finding.
+1. Pause patching. Do not automatically open a remediation issue for the latest
+   finding.
 2. Read the originating issue and its acceptance criteria; read the ADR the slice
    cites; read the PR that introduced the behaviour under dispute. Quote them.
-3. Decide, in one sentence, the user outcome. If the slice's premise is not
-   derivable from it, the slice is the wrong slice.
+3. State, in one sentence, the user outcome. If the slice's premise is not
+   derivable from it, determine whether an authority is missing, compatibility is
+   intentional, or the slice is wrong.
 4. Make the support decision explicit and record it where it belongs: the issue
    (amended or rewritten), a dated ADR outcome note when a decision rule changes
    scope.
-5. Reuse the open issue that owns the outcome; supersede the others; close the PRs
-   that implement the wrong premise without merging, stating why.
-6. Brief the replacement by outcome and boundary. Forbid new shapes, codes, fields,
-   resolvers and compatibility mechanisms explicitly.
+5. Reuse the open issue that owns the outcome; supersede duplicate work; close or
+   rewrite PRs that implement a rejected premise, stating why.
+6. Brief the replacement by outcome and boundary. Require explicit justification
+   for any new input form, code, field, resolver or compatibility mechanism.
 7. Review the replacement for scope first, then for truth.
 
 ## Conclusion
 
-The two slices were built with care: every claim measured, every adoption pinned,
-every round replied to. They failed because care was applied inside a frame that
-was never checked. The frame — "a `res://` export destination must behave
-consistently" — was a technical possibility wearing the clothes of a requirement,
-and each round of consistency made it more expensive to question.
+The two slices were built with care: every claim was measured, every adoption was
+pinned, and every round received a reply. They failed because the scope frame was
+not checked early enough. The premise — "a `res://` export destination must behave
+consistently" — moved from a technical possibility to an implicit requirement
+before the support decision was made. Each round of consistency then made that
+premise more expensive to question.
 
-The corrected slice is small because the requirement is small: a filesystem
+The replacement slice is focused because the requirement is small: a filesystem
 destination in, an absolute artifact path out, handed unchanged to the next
-command. Everything the closed slices added was consistency for an input the
-product does not take. The next time a probe or a review produces a true finding
-about an unusual input, the first question is not how to make it consistent but
-whether the product has ever promised to accept it.
+command. The closed slices added consistency for an input family that lacked a
+recorded support obligation; #1003 later made the filesystem-only decision
+explicit. The next time a probe or review produces a true finding about an unusual
+input, first ask what outcome or obligation gives it standing, then make the
+support decision before making it consistent.

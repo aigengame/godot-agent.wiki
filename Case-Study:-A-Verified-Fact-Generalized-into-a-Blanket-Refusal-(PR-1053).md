@@ -1,8 +1,8 @@
 This case study records how the design PR for milestone #16 ("gda scene
 inheritance"), [PR #1053](https://github.com/aigengame/godot-agent/pull/1053) for
 [issue #1048](https://github.com/aigengame/godot-agent/issues/1048), went through two
-review rounds on one point in one morning, why the second round was a symptom patch
-on the first, and how the rule was withdrawn. The PR is documentation only:
+review rounds on one point in one morning, why the second review proposed a
+compensating patch, and how the maintainer withdrew the rule. The PR is documentation only:
 [ADR-0044](https://github.com/aigengame/godot-agent/blob/8bc31ba0a/docs/adr/0044-inherited-scenes-are-edited-by-the-editor-rules-and-read-composed.md),
 two glossary entries, and the issue bodies of the milestone's slices. Nothing in the
 loop reached code, which is what makes the case cheap to read and worth reading: the
@@ -11,8 +11,8 @@ loop ran entirely on claims.
 The companion cases,
 [[Case Study: Escaping a Symptom‐Patch Loop and Non‐Functional Requirement (NFR) Platformization]]
 and [[Case Study: Requirement Drift and Scope Inflation (PR 999 and PR 1002)]], show
-the loop across several PR heads and across an orchestration pipeline. This case shows
-the smallest form of it: one verified fact about two operations, generalized in one
+the loop across several PR heads and across an orchestration pipeline. This case isolates
+one unsupported generalization: a verified fact about two operations, generalized in one
 step to a whole class of operations, approved, published across seven places in the
 ADR and four other records, and disproved by the next review. The lesson is about the
 step between the fact and the rule.
@@ -33,9 +33,9 @@ criterion in one sentence:
 
 > The refusal covers the structural edits the format cannot record, and nothing else.
 
-That sentence is the recorded outcome. It is per operation, and it is decided by
-evidence about what the file can hold. Everything below is a departure from it and a
-return to it.
+That sentence records the ADR's accepted refusal criterion. It ties refusal to what
+an edit can persist. Node shape alone does not establish that result. The rule below
+departed from this criterion and was later withdrawn.
 
 ## How the rule drifted
 
@@ -47,7 +47,7 @@ All times are 2026-09-30 UTC. The base was `feat/scene-inheritance-dev` at
 | 04:06, [`3b193ebbc`](https://github.com/aigengame/godot-agent/commit/3b193ebbc) | ADR-0044 opened. The `Foreign node` glossary entry covered both shapes (inherited, instance-internal) and promised in one sentence that overriding properties, attaching a script, connecting a signal from the node, duplicating it and adding a child under it "stay allowed". | The promise had been verified on inherited nodes only, and the sentence did not say so. |
 | 04:40, review round 1 | Finding P2: `node set` on `Hud/Sprite` (an instance-internal node in a plain scene) returns success, the file gains no override, a fresh read reports the old value. Bounded correction: "qualify this sentence to inherited nodes. Preserve the explicit editable-children exclusion; no new instance-editing feature or code fix is required here." | Nothing yet. The finding was true and its correction was one qualifier. |
 | 05:08, [`04f4fb2e3`](https://github.com/aigengame/godot-agent/commit/04f4fb2e3) | The orchestrator re-ran `node set` and `script attach` (both silent), read the packer's node filter at `packed_scene.cpp` L797-L799, and inferred that "nothing about such a node reaches the file". It proposed, and the maintainer approved, Option A: every mutating command that addresses an instance-internal node refuses with `cannot_target_foreign`. The reply disclosed the gap: "Only `node set` and `script attach` were probed; `node add` under, `node duplicate`, `connect-signal` and `move --to` follow the same packer rule and are #1049's e2e to prove." | The per-operation criterion became a per-shape rule. It was written into seven places of the ADR (Context item 4, decision 1, decision 3, the registry row, option 6, Consequences, Docs), the glossary, #1048, #1049's required outcome and acceptance criteria, and the PR body. Option 6 added a "conservative refusal" of an editable instance's internals "until it is decided". |
-| 05:36, re-review | Two counterexamples on the same head: `node duplicate --node Hud/Sprite` saves a typed copy owned by the root; `connect-signal --from . --to Hud/Sprite` saves, and its `disconnect-signal` saves. The engine passages: the node filter drops a node entry with its subtree, the connection parser has its own source filter, and a target is stored by path. The reviewer's bounded correction: keep the policy, "identify it as a conservative product restriction, describe the affected successful operations", and reconcile #1052's local-connection allowance with the new endpoint refusal. | A third patch was on the table: a label for the rule, a disclosure of the three working operations it would now refuse, and an exception in a sibling issue. |
+| 05:36, [re-review](https://github.com/aigengame/godot-agent/pull/1053#issuecomment-5904820627) | Two counterexamples on the same head: `node duplicate --node Hud/Sprite` saves a typed copy owned by the root; `connect-signal --from . --to Hud/Sprite` saves, and its `disconnect-signal` saves. The engine passages: the node filter drops a node entry with its subtree, the connection parser has its own source filter, and a target is stored by path. The reviewer's proposed correction: keep the policy, "identify it as a conservative product restriction, describe the affected successful operations", and narrow #1052's local-connection allowance to match the new endpoint refusal. | A third patch was proposed: a label for the rule, a disclosure of the three working operations it would now refuse, and a narrower allowance in a sibling issue. This proposal was not implemented. |
 | Maintainer instruction | Run a backtrace review before any further change; avoid requirement drift, scope inflation, and turning a tiny technical case into a product promise. | The loop stopped here. |
 | 05:58, [`46202ec7a`](https://github.com/aigengame/godot-agent/commit/46202ec7a) | Option A withdrawn on the maintainer's decision. The ADR returned to the per-operation criterion; the verified per-operation facts went under "Not decided here"; the glossary entry classifies the node and no longer decides the other writes; #1048 and #1049 returned to their approved scope with one out-of-scope line each; #1052 untouched. | Two files, 49 insertions, 46 deletions, against round 1's 100 and 52 in the same two files (which also carried the two adopted findings). |
 | 08:16, [`8bc31ba0a`](https://github.com/aigengame/godot-agent/commit/8bc31ba0a) | The five reported successes became one bounded defect issue, [#1054](https://github.com/aigengame/godot-agent/issues/1054), outside the milestone and blocked by #1049. | The ADR bullet names the issue. Nothing else. |
@@ -72,12 +72,15 @@ And, found while drafting #1054: with `[editable path="Hud"]` in the same file, 
 five silent writes save (an override entry under `Hud`, a script, children with
 `parent_id_path`, a connection from `Hud/Sprite`).
 
-So the true predicate was never the node's shape. It was the packer's own condition at
-L797-L799: the scene root does not own the node AND does not hold the node's owner as
-an editable instance. `Node.is_editable_instance` is bound to GDScript. The rule the
-maintainer approved in round 1 refused eight operations on a shape; the file refuses
-five, and only when that predicate holds. Option 6's "conservative refusal" of editable
-instances would have refused writes the file records.
+These results depend on each operation's persistence path. The node-entry filter at
+L797-L799 skips a node the scene root does not own unless the root holds the node's
+owner as an editable instance. Connections use a separate source filter and can
+store a target by path; duplication changes ownership before packing.
+`Node.is_editable_instance` is bound to GDScript. For the five silent writes, the
+ownership and editable-instance conditions explain the difference between the two
+fixtures. The rule approved in round 1 refused eight operations by node shape,
+including three writes that save without an `[editable]` entry. Option 6's
+"conservative refusal" would also have refused writes that save with one.
 
 ## Causal chain
 
@@ -93,8 +96,8 @@ not belong to the term, and the reviewer's first finding was exactly that.
 
 Round 1's bounded correction was one qualifier: "stay allowed on an inherited node".
 The reviewer added, unprompted, that no code fix and no instance-editing feature was
-needed. The orchestrator adopted the qualifier and then went further, because the two
-re-run probes looked like a defect that wanted a rule.
+needed. The orchestrator adopted the qualifier and then proposed a broader refusal,
+using the two re-run probes and the node filter as its technical rationale.
 
 ### 3. A verified fact about two operations became a rule about eight
 
@@ -104,8 +107,10 @@ write addressing it is a false success, therefore refuse them all. The first cla
 was read from engine source and was true for a node ENTRY and its subtree. The second
 clause was not read anywhere. It failed for a duplicate (gda re-owns the copy to the
 root, in its own `node.gd`) and for a connection whose source the root owns (the target
-is stored by path, in the connection parser, a different filter). The probe count was
-two; the rule count was eight; the gap was six unverified claims.
+is stored by path, in the connection parser, a different filter). Two probes supported
+a rule covering eight operations without establishing that those operations shared
+the cited persistence path. The unequal counts were a warning; the missing proof
+across those paths was the causal error.
 
 ### 4. The gap was disclosed, which is not the same as closed
 
@@ -113,41 +118,55 @@ The round-1 reply said so in its validation column: only two operations were pro
 the rest "follow the same packer rule and are #1049's e2e to prove". A disclosed gap in
 a reply does not stop the claim from entering the ADR as a decision, the glossary as a
 definition, and #1049 as an acceptance criterion. A delta disclosed in a handoff
-is not an allowed delta. Here the delta was six operations, and it was allowed by
-being written down.
+does not authorize expanding scope. Here the broader rule received explicit approval,
+but its unverified premise was then stated as fact in the decision records.
 
-### 5. Approval on a false premise is not requirement standing
+### 5. A disproved premise requires the owner to reconsider the decision
 
-The maintainer approved Option A on the orchestrator's presentation, which stated the
-inference as a mechanism ("the packer records nothing about such a node") rather than
-as an extrapolation from two probes. The re-review then treated that approval as
-established standing: "The maintainer reply explicitly authorizes the broader refusal.
-Its requirement standing is established." That is the loop's engine. Once the premise
-was disproved, the reviewer's correct instinct was to keep the decision and repair its
-rationale, because decisions are the maintainer's. But the decision had been made ON
-the rationale. A rule whose only support is an approval, and whose approval was given
-on a claim that turned out false, has no standing of its own. The right move was to
-take the question back to the decision owner, not to relabel the rule.
+The [round-1 reply](https://github.com/aigengame/godot-agent/pull/1053#issuecomment-5904509285)
+records approval of Option A with the rationale that none of these writes reaches the
+file. The re-review correctly recognized that approval: "The maintainer reply
+explicitly authorizes the broader refusal. Its requirement standing is established."
+It then made keeping the policy a condition of its proposed correction.
 
-### 6. The proposed third patch was a symptom patch with a platformization tail
+The counterexamples disproved the recorded technical rationale. They did not
+automatically revoke the approval, and the public record does not establish all of
+the maintainer's reasons for it. But the record also established no independent
+product need to refuse the three saving writes. Approval alone did not resolve that
+gap. The reviewer should have returned the corrected facts and the consequences of
+retaining or withdrawing the rule to the owner, without prescribing retention.
+The [round-2 reply](https://github.com/aigengame/godot-agent/pull/1053#issuecomment-5905095992)
+records the maintainer's withdrawal. That decision ended the policy's standing.
 
-The re-review's correction kept the rule and added three things: a label
-("conservative product restriction"), a disclosure that three working operations become
-refusals, and an exception in #1052 so a local connection to an instance-internal
-target could still be disconnected. Each was locally accurate. Together they preserved
-a rule that no recorded outcome asked for, at the cost of refusing three operations
-that work, plus a sibling-issue carve-out, plus help text and e2e for six commands.
-The rule's only remaining motive was the uniformity of a glossary term, one sentence per
-shape. That is a consistency NFR promoted to a product restriction, the same mechanism
-as the companion cases at smaller scale.
+### 6. A compensating patch was proposed; platformization was not established
+
+The re-review proposed keeping the rule and adding three things: a label
+("conservative product restriction"), a disclosure that three working operations would
+become refusals, and a narrower allowance in #1052. Its instruction was to "Keep the
+recorded blanket policy and explicitly qualify #1052’s local-connection allowance and
+its acceptance text for instance-internal endpoints." That would exclude the saved
+local connection from the allowance. It was not an exception preserving disconnection.
+The proposal was not implemented; #1052 remained unchanged.
+
+This was a compensating patch proposal: it would reconcile downstream claims while
+retaining a restriction whose technical basis had failed and whose independent need
+had not been established. It risked further symptom-patch accumulation. The later
+withdrawal reply described glossary uniformity as the reason such a restriction would
+remain; the earlier re-review did not independently establish that motive.
+
+Contract drift is demonstrated, and the compensating proposal is recorded. NFR-driven
+platformization is not established by this record. The proposal identifies no reusable
+infrastructure or continuing variant, extension, or lifecycle obligations. A wider
+rule and changes to help, tests, and a sibling issue do not alone establish that mechanism.
 
 ## Root cause
 
-One inference was made where a per-operation probe was required, and it was made in
-the one place the project's own criterion had said not to: ADR-0044 decision 3 already
-read "the structural edits the format cannot record, and nothing else". Option A
-replaced "what the format cannot record" with "what the node's shape is", which is
-cheaper to state and wrong.
+An operation-wide inference was made from one serialization path without establishing
+that the other operations used it. ADR-0044 decision 3 already read "the structural
+edits the format cannot record, and nothing else". Option A replaced that criterion
+with node shape and therefore included writes the format does record. The re-review
+found the counterexamples but proposed retaining the rule before the owner had
+reconsidered its need with those facts.
 
 The reinforcing loop, in this case:
 
@@ -157,29 +176,31 @@ true fact about two operations
   -> per-shape rule, presented as mechanism, approved
   -> written into ADR, glossary, issues, PR body
   -> counterexamples on the same head
-  -> proposal to keep the rule, relabel it, add a carve-out
-  -> (stopped by a backtrace review)
+  -> proposal to keep the rule, relabel it, narrow a sibling allowance
+  -> owner reconsiders after a backtrace review and withdraws the rule
 ```
 
 Two supporting failures made the step easy to take:
 
 - **The gap was in the validation column, not in the decision.** The reply disclosed
-  that six operations were unprobed; the ADR said "the packer records nothing about such
-  a node" without qualification. Two records, two truth levels, and the stronger one was
-  the one with authority.
-- **Recording a fact and deciding a policy were done in one edit.** The verified
-  no-save on `node set` and `script attach` deserved a place in the ADR's Context. The
-  refusal of eight operations was a policy that needed its own evidence. Both went in
-  at once, so the fact's evidence looked like the policy's.
+  that other writes remained to be probed; the ADR said "the packer records nothing about such
+  a node" without qualification. The decision records presented an unverified
+  generalization as an established fact.
+- **The fact's evidence was used to justify the broader policy.** The verified no-save
+  on `node set` and `script attach` deserved a place in the ADR's Context. The refusal
+  of eight operations needed both evidence for its scope and a product decision on
+  its need. The records did not keep those questions separate. Separate edits were
+  not required; an explicit distinction within the same edit would have exposed the gap.
 
 ## The reset
 
 The maintainer asked for a backtrace review and named the risks to avoid. The review
 re-ran every write against the node, re-read the three engine passages at
-`4.6.3-stable`, and traced the point that had been patched twice. It classified the
-round-2 proposal as symptom-patch accumulation (same point, third patch, rule kept
-under a new label) with a platformization tail (a term's uniformity turned into a
-restriction), and recommended withdrawal. The maintainer withdrew Option A.
+`4.6.3-stable`, and traced the repeated changes. It recommended withdrawal. The
+maintainer withdrew Option A. The contemporaneous review also called the proposal
+symptom-patch accumulation with a platformization tail. The evidence supports the
+compensating proposal and its risk of further accumulation; the platformization label
+was not established, for the reasons above.
 
 What the withdrawal did, at `46202ec7a`:
 
@@ -225,54 +246,59 @@ The answer to the second is in how #1054 is bounded:
 - Out of scope, by name: editable children as a feature, making the five writes reach
   the file, the three saving writes, the structural edits (#1049), inherited nodes,
   reads.
-- No new code, no README row, no new ADR.
+- No new error code, no README row, no new ADR. The five command guard sites will use
+  the helper and error code that #1049 provides.
 
 ## Review heuristics from this case
 
-### Count the probes, count the claims
+### Check the proof behind the generalization
 
-Before a fact becomes a rule, write both numbers down. Here: two operations probed,
-eight refused. Any rule that covers more operations than were run is a hypothesis with
-a plan, and the plan belongs in the validation column, not in the decision. A source
-citation does not close the gap: engine source proves what the cited lines do, not
-what the operations built on other lines do.
+Before a fact becomes a rule, identify which operations the evidence actually covers.
+Here: two operations were probed, eight were refused. That difference was a warning,
+not a proof that the rule was wrong. Source analysis can establish a common invariant
+across several operations, supported by representative boundary probes. It must trace
+all relevant paths. In this case, duplication changed ownership and connections used
+another parser, so the cited node filter could not establish the generalization.
 
 ### Verify per operation what the criterion says is per operation
 
-The ADR's criterion was per operation ("what the format cannot record"). A per-shape
-rule is a different criterion, not a shortcut to the same one. When a correction
-changes the KIND of predicate, from evidence about an operation to a property of a
-target, treat it as a design change that needs its own approval and its own evidence,
-even if it looks like a summary.
+The ADR's criterion was "what the format cannot record". A per-shape rule changed that
+criterion. Check whether a correction changes the refusal boundary, supported behavior,
+or public promise. Establish both its technical basis and the product need or hard
+constraint it serves. The designated owner decides any added scope; technical evidence
+and an existing approval do not by themselves justify retaining the wider rule.
 
 ### A disclosed gap is not an allowed gap
 
 If a reply says "the rest follow the same rule and are the next slice's e2e to prove",
-the ADR and the issue must say the same, or the claim must not enter them yet. One
-truth level per fact, and the stronger record wins, so put the weaker statement in the
-stronger record.
+the ADR and issue must not present that inference as an established fact. State the
+evidence, inference, and validation limit consistently. If an owner accepts a proposal
+before validation, record that decision and its conditions separately from the
+unverified technical claim.
 
-### Approval inherits the premise it was given
+### Reconfirm a decision when its premise fails
 
-When a maintainer approves a rule on a mechanism claim and the claim is later
-disproved, the approval does not stand on its own. Do not repair the rationale under a
-decision. Take the decision back to its owner with the corrected facts, and expect it
-to change. The reviewer's "keep the policy, fix the claims" is the right instinct for a
-decision made on values and the wrong one for a decision made on a fact.
+When evidence disproves a decision's technical rationale, identify any independent
+product need, existing promise, or hard constraint that still supports it. Return the
+corrected facts, affected behavior, and alternatives to the owner. Do not prescribe
+retention or withdrawal. The owner can retain, change, or withdraw the policy on an
+informed basis. Keep dependent scope expansion paused while that decision is open.
 
-### Record facts and decide policy in separate edits
+### Distinguish facts from policy in the existing record
 
-A verified no-save is a Context fact. A refusal is a Decision. Writing both in one edit
-lets the fact's evidence pass for the policy's. The withdrawal's "Not decided here"
-section is the shape to aim for: the full per-operation table, engine lines beside it,
-and a sentence saying what it is NOT deciding.
+A verified no-save is a Context fact. A refusal is a Decision that also needs a reason
+to change product behavior. Make the distinction explicit in the existing ADR, issue,
+or reply; separate commits or another tracking process are not necessary. The
+withdrawal's "Not decided here" section records the evidence and identifies the
+contract that owns the open question without deciding it.
 
-### Prefer the engine's predicate to a shape
+### Trace persistence conditions across operation paths
 
-Where the engine exposes the exact condition it uses (`is_editable_instance`, the
-owner), read it. A shape rule ("instance-internal") is a guess about that condition and
-was wrong on the editable case within the same day. The cost of reading the predicate
-is one bound call; the cost of the guess was two rounds.
+Read the engine's ownership and editable-instance conditions and trace how each
+operation reaches them. Check transformations before packing, such as duplication's
+ownership change, and separate paths, such as connection sources and targets. A node
+shape alone did not predict persistence here. Validate decisive differences by saving
+and loading a fresh instance, including controls that a blanket rule would wrongly refuse.
 
 ### Detect this loop early
 
@@ -280,39 +306,48 @@ is one bound call; the cost of the guess was two rounds.
 - The reply's validation column lists operations "to prove later" that the ADR already
   decides.
 - The next review proves the rule wrong and proposes keeping it with a label.
-- A sibling issue needs an exception to stay consistent with the new rule.
+- A sibling issue needs a narrower allowance to stay consistent with the new rule.
 
-Any two of these on one point are the trigger to stop and run a backtrace review before
-a third patch. This case hit all four within an hour.
+An unsupported expansion of the contract is enough to recheck the requirement and
+authority before dependent work continues. Repeated corrections on the same point
+also call for that check. The signals above are clues, not a required count or proof
+of symptom-patch accumulation or platformization. This case showed all four within an hour.
 
 ## A practical recovery procedure
 
-1. Stop at the second round on the same point. Re-read the ADR's own criterion and the
-   originating issue, and quote them.
-2. Probe every operation the rule covers, on the same head, with an oracle that reads
-   the file back. Put the whole table in front of the decision owner.
-3. Trace the rule to its support. If its only support is an approval given on a claim
-   that the table disproves, say so and ask for the decision again.
-4. Withdraw at the cause: every place the rule was written, in one commit, back to the
-   approved criterion. Do not relabel.
-5. Keep the facts. Record the table where the ADR keeps what it does not decide, with
-   the engine lines, and name the contract that owns the open question.
-6. If a defect remains, file it bounded by the engine's own predicate, with control
-   cases that make the previous over-generalization fail the acceptance criteria.
-7. Reply with every fact adopted and the rule not adopted, and the reason in one
-   sentence.
+1. At an unsupported contract expansion or repeated correction, pause dependent
+   changes. Re-read the originating goal, refusal criterion, preserved behavior, and
+   hard constraints.
+2. Trace the claimed common mechanism across the affected operations. Use focused
+   counterexamples and boundary controls on the same head with a save/reload oracle.
+   Probe each operation if the shared mechanism remains unproven; that was useful here.
+3. Separate verified facts, remaining inferences, and policy. Identify the independent
+   product need or hard constraint and the approval behind the rule. Present corrected
+   facts and the effects of retention, change, and withdrawal to the owner.
+4. Apply the owner's decision and reconcile each affected record. If withdrawn, remove
+   the rule while preserving its evidence and history. If retained, state its independent
+   justification and any reduction of working behavior. In this case, the owner withdrew it.
+5. Keep unresolved observations in the existing record and name the contract that owns
+   them. An accurate technical observation does not itself create a support obligation.
+6. Before filing remaining work, check its current requirement standing and independent
+   need. #1054 had the existing mutation-integrity contract, demonstrated local-node
+   loss, and owner approval. Bound the remedy by the validated operation paths and
+   persistence conditions; preserve controls for working behavior and explicit exclusions.
+7. Reply with the adopted facts, the owner's decision and reason, the changed records,
+   and the validation limits.
 
 ## Conclusion
 
 PR #1053 lost one round to a single inference: a fact verified on two operations was
-stated as a mechanism for all of them, approved on that statement, and published across
-every record the milestone had. The next review disproved it in the ordinary way, with
-two commands, and proposed to keep the rule anyway, because a maintainer had approved
-it. The backtrace review found that the approval had nothing under it once the claim
-fell, and the maintainer withdrew the rule.
+stated as a mechanism for all of them, approved on that statement, and published in
+the ADR, glossary, #1048/#1049, and PR body. The next review disproved the technical rationale
+with saving counterexamples, but proposed to retain the rule on its existing approval
+without establishing an independent need for it. The backtrace review returned the
+question to the maintainer, who withdrew the rule.
 
 The durable output is smaller than what was withdrawn: an ADR that states its
 criterion once, a table of what each write actually does, and one defect issue bounded
-by the condition the engine itself evaluates. The lesson is the step, not the rule:
-between a verified fact and a general rule, count the probes, count the claims, and
-put the difference in front of the person who decides.
+by verified persistence conditions and an existing integrity contract. The preventive
+lesson is to distinguish four questions: what was observed, what supports the
+generalization, what product need justifies the rule, and what the owner decides with
+those facts. Evidence for one question does not answer the others.

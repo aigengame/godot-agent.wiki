@@ -4,3 +4,4 @@
 
 - [[Case Study: Escaping a Symptom‐Patch Loop and Non‐Functional Requirement (NFR) Platformization]]
 - [[Case Study: Requirement Drift and Scope Inflation (PR 999 and PR 1002)]]
+- [[Case Study: A Verified Fact Generalized into a Blanket Refusal (PR 1053)]]

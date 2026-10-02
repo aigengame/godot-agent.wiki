@@ -171,6 +171,7 @@ ran on Godot 4.6.3-stable, macOS, with `gda` main `837ad47c4` where `gda` was us
 | E7 | Can a gda-written index replace the scan? | Yes: with a hand-written one-entry cache, validation passes. Feasible, but see the rejected options. |
 | E8 | Can file timestamps tell when the index is stale? | Not reliably. Right after a clean first pass, the project root directory is newer than the index. After the second pass nothing is newer. Deleting `sub/sub_thing.gd` makes only `sub/` newer. |
 | E9 | What does the engine say for each index state? | Missing index: `Could not find base class "AttackComponent"` and `Could not find type "AttackComponent" in the current scope`. A class added after the scan: `Could not find type "Late"`. A class deleted after the scan: `Could not parse global class "AttackComponent" from "res://attack_component.gd"` and `Could not resolve super class "AttackComponent"`. A rename where references keep the old name compiles with no error. |
+| D3 | Can a validate process see that its verdict used a stale entry? | Yes. See [Revisiting D3](#revisiting-d3-close-the-harm-not-the-state). |
 | GAP 3 | Why does the read side lose the reference? | `node get` and `scene get-exports` instantiate the packed scene with no edit state, so the engine makes a path-less copy of a local-to-scene resource. With `GEN_EDIT_STATE_MAIN`: `edit_state=0 path=''`, `edit_state=2 path='res://attack_component.tres'`. The scene store already uses that edit state for its mutations. |
 
 ## Root cause
@@ -233,7 +234,8 @@ The maintainer decided on 2026-10-02:
   already holds whole-project operations.
 - **D2.** Retiring ADR-0032's tier 3 is deferred until a requirement change.
 - **D3.** Reporting index freshness on successful `script validate`, `scene validate` and
-  `scene preflight` results is deferred until a requirement change.
+  `scene preflight` results is deferred until a requirement change. (Revised the same
+  day: see [Revisiting D3](#revisiting-d3-close-the-harm-not-the-state).)
 - **D4.** File the work as issues, merged as far as possible, in a new milestone whose
   goal is the Resource-component workflow; record risks and unverified items as a
   `needs-triage` issue, and record out-of-scope findings as issues.
@@ -271,9 +273,58 @@ The strategy is therefore:
   message is definitive when the index is absent and conditional when it is present.
 - S4 refuses the one false write.
 
-What the strategy leaves open is stated, not hidden: after a rename, `script validate`
-can still report old-name references as valid until the caller scans. That is D3, and it
-waits for a requirement.
+As first filed, the strategy left one residual open: after a rename, `script validate`
+could still report old-name references as valid until the caller scans. That was D3,
+deferred. The next section records how it was closed the same day.
+
+### Revisiting D3: close the harm, not the state
+
+The maintainer asked whether the D3 residual could be fixed at its root within the
+milestone, and whether other modules needed coordination. The answer depended on one
+assumption: can a validate process tell, without freshness tracking, that its verdict
+used a stale index entry? One more experiment answered it, on the renamed project from
+E9 and on a copy scanned after the rename as a control:
+
+```text
+renamed, not scanned:
+  load res://enemy.gd ok=true, load res://fire_attack.gd ok=true
+  entry AttackComponent -> res://attack_component.gd
+    cached before the compile: false, after: true, get_global_name(): AttackComp
+control, scanned after the rename:
+  load res://enemy.gd ok=false, load res://fire_attack.gd ok=false
+  Could not find type "AttackComponent" in the current scope.
+```
+
+The compile itself loads the script behind each index entry that it uses, and the loaded
+script reports the name it declares now. So the verdict can be checked with the S4
+predicate — does the script at the entry's path still declare the entry's class? — over
+the entries already loaded in the process. This does not predict staleness, keeps no
+state, adds no compile, and runs no extra project code.
+
+The maintainer approved the revision:
+
+- `script validate` and `scene validate` apply the predicate after their compile and report
+  invalid on a mismatch. A valid verdict states readiness, and the next pass (a scan, the
+  `resource import` engine pass, `export run` or the editor) makes such a project fail.
+- `scene preflight` does not change. With the stale index the scene does start, and
+  `started` reports that runtime fact.
+- The work joins #1073, because S4 and the validation use share one predicate and one
+  code.
+
+The question about coordination found three points, all inside the milestone:
+
+- **One predicate, one issue.** Writes and validation use the same check, so they belong
+  to the same change.
+- **The failure seam's channels.** `project scan`, the `resource import` engine pass and
+  `export run` run the pass themselves. After it, a class-resolution error is a real
+  source error, and "run `gda project scan`" would be wrong advice. The seam covers only
+  the sentinel operations and `gda script run`. This was a gap in #1073 as first filed.
+- **The other writers of the index.** The `resource import` engine pass and `export run`
+  rewrite the index as a side effect, so either can change a later validate verdict. The
+  glossary term for the scan says so.
+
+The engine APIs behind the predicate were measured on 4.6.3 only. #1077 carries their
+check on 4.4 and 4.5.
 
 ## Outcome
 
@@ -282,7 +333,7 @@ resource-based components":
 
 | Issue | Scope | Order |
 | --- | --- | --- |
-| [#1073](https://github.com/aigengame/godot-agent/issues/1073) Project scan: own the engine class index in a headless workflow | S1, S2, S4; ADR-0032 Outcome note; CONTEXT, catalog, SKILL, READMEs | First |
+| [#1073](https://github.com/aigengame/godot-agent/issues/1073) Project scan: own the engine class index in a headless workflow | S1, S2, S4; the stale-entry check in validate (D3, revised); ADR-0032 Outcome note; CONTEXT, catalog, SKILL, READMEs | First |
 | [#1074](https://github.com/aigengame/godot-agent/issues/1074) Read a local-to-scene resource back as its stored reference | GAP 3 | Any time |
 | [#1075](https://github.com/aigengame/godot-agent/issues/1075) Assign a Resource to a script class_name-typed export | S3; ADR-0033 Outcome note; the milestone's tracer e2e | After #1073 |
 | [#1076](https://github.com/aigengame/godot-agent/issues/1076) Project-code execution surface: the editor import pass runs @tool autoloads and editor plugins | E6 correction; measure `export run` | Last |
@@ -324,6 +375,13 @@ When the engine already reports a state in its own words, read those words at on
 A predicate that tries to predict the same state adds state, alignment work and false
 results.
 
+### Close the harm of a residual before you track its state
+
+The D3 residual looked like a freshness problem, which would have needed a freshness
+mechanism. The harm was narrower: one false verdict. The operation already had the facts
+that decide it — the entries it loaded and the names the engine compiled — so an exact
+check closed the harm, and no state was added.
+
 ### Separate the capability from its quality attributes
 
 The capability was "a headless project has a class index". Freshness tracking was a
@@ -358,7 +416,7 @@ instead of running its writer. The third gap was a separate read-side defect.
 
 The durable result is small: one command that runs the engine's own scan when the caller
 asks, one seam that turns the engine's own errors into a remedy, one check that refuses
-the one false write, and the removal of a deferral that the engine can already decide.
+the one false write and the one false valid verdict, and the removal of a deferral that the engine can already decide.
 The maintainer's warning about freshness kept the fix from becoming a platform. The
 general lesson is to find the owner of the artifact before patching the reader, and to
 let the engine's existing signals do the work that a new `gda` rule would otherwise

@@ -326,6 +326,15 @@ The question about coordination found three points, all inside the milestone:
 The engine APIs behind the predicate were measured on 4.6.3 only. #1077 carries their
 check on 4.4 and 4.5.
 
+The review of the five issues (2026-10-02) found one limit of the predicate as first
+written. The engine sets a script's declared name only when its compile succeeds, so a
+`class_name` script that does not compile declares no name, and the predicate would call
+its entry stale. A scan writes the same entry again, so the advice to scan would never
+clear. The predicate therefore applies only to a script that compiled; a script that does
+not compile keeps its compile error. The same review moved the correction of what the
+engine import pass runs from #1076 into #1073, so that the glossary never states two
+contradictory facts about one pass.
+
 ## Outcome
 
 [Milestone #18](https://github.com/aigengame/godot-agent/milestone/18), "gda
@@ -333,10 +342,10 @@ resource-based components":
 
 | Issue | Scope | Order |
 | --- | --- | --- |
-| [#1073](https://github.com/aigengame/godot-agent/issues/1073) Project scan: own the engine class index in a headless workflow | S1, S2, S4; the stale-entry check in validate (D3, revised); ADR-0032 Outcome note; CONTEXT, catalog, SKILL, READMEs | First |
+| [#1073](https://github.com/aigengame/godot-agent/issues/1073) Project scan: own the engine class index in a headless workflow | S1, S2, S4; the stale-entry check in validate (D3, revised); the E6 correction (moved from #1076); ADR-0032 Outcome note; CONTEXT, catalog, SKILL, READMEs | First |
 | [#1074](https://github.com/aigengame/godot-agent/issues/1074) Read a local-to-scene resource back as its stored reference | GAP 3 | Any time |
 | [#1075](https://github.com/aigengame/godot-agent/issues/1075) Assign a Resource to a script class_name-typed export | S3; ADR-0033 Outcome note; the milestone's tracer e2e | After #1073 |
-| [#1076](https://github.com/aigengame/godot-agent/issues/1076) Project-code execution surface: the editor import pass runs @tool autoloads and editor plugins | E6 correction; measure `export run` | Last |
+| [#1076](https://github.com/aigengame/godot-agent/issues/1076) Project-code execution surface: measure export run and align the texts | Measure `export run`; align the other texts | Last |
 | [#1077](https://github.com/aigengame/godot-agent/issues/1077) Project scan: unverified cost and platform behavior | `needs-triage`: large-project cost, Windows, engine versions 4.4 and 4.5 | Last |
 
 The tracer e2e in #1075 runs the whole user path on a project the editor never opened:

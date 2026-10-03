@@ -43,7 +43,7 @@ editor, and in particular:
 
 1. Create and save an `extends Resource` script as a resource (`.tres`).
 2. Link that resource to a node through the `@export` typed with the project class.
-3. Set **Local to Scene**, so that each enemy instance gets its own copy.
+3. Set **Local to Scene** or use `.duplicate()`, so that each enemy instance gets its own copy.
 
 The outcome is a user path, not a command list: an agent on a fresh checkout writes the
 scripts, creates the resources, links them, and gets an enemy that runs.

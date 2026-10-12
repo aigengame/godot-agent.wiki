@@ -43,7 +43,7 @@ The same string can represent protocol text, a native filesystem path, a resourc
 | File content | Distinguish generated text, existing text that must be preserved, and artifacts that must remain byte-for-byte identical. Define encoding, newline, and comparison rules for each. | A copied bundled file has identical bytes. A reversible operation preserves the original bytes of an existing CRLF configuration file. |
 | Paths | Distinguish native paths, logical addresses such as `res://`, and file URIs. Define relative-path bases, resolution priority, URI authority, and escaping. | Workspace routing handles spaces, non-ASCII characters, and percent signs. Writes reach only the selected project. |
 | Launch arguments | Define argument boundaries and whether shell semantics are supported. Preserve structured argv internally where practical. Define the syntax boundary of string-based overrides. | A real subprocess receives empty arguments, quotes, backslashes, and argument order intact. |
-| Configuration and dependencies | Define priority among explicit options, environment variables, and other sources. Define responses to missing configuration, insufficient versions, and execution failure. | The highest-priority setting wins. Missing configuration produces an actionable error before launch. Unknown provenance remains null. |
+| Configuration and dependencies | Define priority among explicit options, environment variables, and other sources. Define responses to missing configuration, insufficient versions, and execution failure. Distinguish unknown, unconfigured, and unprobed provenance. | The highest-priority setting wins. Missing configuration produces an actionable error before launch. In gda, unknown install origin uses `install_kind="unknown"`; an unconfigured engine uses `godot.binary=null`; an unqueried engine version is omitted with `version_unavailable_reason`. |
 | Platform values in results | Keep result shapes and meanings stable. Use suitable types and nullable fields for concepts that truly differ. | A Unix socket path remains a path. A Windows TCP endpoint uses transport/address fields, with the socket-path field null. |
 | Failures | Keep public error meanings and recovery guidance stable. Retain necessary native status. Distinguish missing configuration, access denial, busy state, loss of contact, and crashes. | A caller can choose to reconfigure, wait, or restart. Successful stdout does not override abnormal process termination. |
 | Lifecycle | Distinguish an existing process, an authenticated daemon, and a ready session. Define state after timeout and resource ownership. | Readiness verifies the target scene. Stop, crash, and failed startup handle owned resources while preserving unrelated processes. |
@@ -218,7 +218,7 @@ To decide whether prevention will become a symptom-patch loop, ask: Is the causa
 
 ## 5. Deliver Incrementally, from Easier Work to Harder Work
 
-gda's delivery order offers a reusable sequence:
+Based on this work, a reusable delivery sequence is:
 
 1. **Repair public entry points first.** Make encoding, project routing, and explicit launch configuration work correctly so later real validation has a trusted entry point.
 2. **Correct basic test conditions.** Adapt native temporary directories, permissions, bytes, home resolution, and subprocess fixtures to prevent false failures from obscuring subsequent work. Keep unresolved product defects visible.

@@ -6,3 +6,4 @@
 - [[Case Study: Requirement Drift and Scope Inflation (PR 999 and PR 1002)]]
 - [[Case Study: A Verified Fact Generalized into a Blanket Refusal (PR 1053)]]
 - [[Case Study: Resource Components and the Unowned Class Index]]
+- [[Case Study: Cross-Platform Contracts, Testing, and Boundaries in gda]]

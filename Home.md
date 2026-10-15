@@ -7,3 +7,4 @@
 - [[Case Study: A Verified Fact Generalized into a Blanket Refusal (PR 1053)]]
 - [[Case Study: Resource Components and the Unowned Class Index]]
 - [[Case Study: Cross-Platform Contracts, Testing, and Boundaries in gda]]
+- [[Case Study: Tests That Could Not Fail or Added Nothing (gda Test Architecture Refactor)]]

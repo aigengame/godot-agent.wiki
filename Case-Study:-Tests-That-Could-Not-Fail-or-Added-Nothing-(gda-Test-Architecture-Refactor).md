@@ -250,8 +250,10 @@ Not every candidate was a defect. These were checked and kept:
 - **A moved test that skips in pull request CI.** The pull request job runs the fast tier
   on Linux only. `test_a_root_whose_derived_data_path_is_blocked_is_refused` skips there,
   because the flat XDG layout makes the derived path the root. The job reported 35 of the
-  36 moved cases as passed. The maintainer decided to keep it in the fast tier, where it
-  runs on macOS and Windows. For the same reason, the absent-artifact smoke test was
+  36 moved cases as passed. It also skips on Windows: there gda sets `%APPDATA%` to the
+  root, and the derived path is `%APPDATA%`. So it runs only on macOS, and its e2e version
+  skipped on the same platforms. The maintainer decided to keep it in the fast tier.
+  Because the pull request job runs only on Linux, the absent-artifact smoke test was
   deleted instead of moved: its module runs only on macOS and Windows (#1222).
 
 ## 5. Transferable lessons
@@ -284,5 +286,7 @@ Not every candidate was a defect. These were checked and kept:
   and
   [`tests/daemon/test_daemon_log_ops.py`](https://github.com/aigengame/godot-agent/blob/6f812bb17/tests/daemon/test_daemon_log_ops.py).
 - Evidence limits: the stand-in runs and mutant checks ran on macOS with Godot 4.6.3. The
-  Linux evidence is the pull request CI fast-tier job. This work did not include a native
-  Windows run.
+  Linux evidence is the pull request CI fast-tier job and one CI run of the e2e tier. The
+  native Windows run of the e2e tier and of the 36 moved cases, at the integration head
+  `f046786c6`, is reported on
+  [PR #1224](https://github.com/aigengame/godot-agent/pull/1224).
